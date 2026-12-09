@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>灰片对照工具</title>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<header>
+  <h1>灰片对照工具</h1>
+  <div class="controls">
+    <label>显示单位
+      <select id="unit-select">
+        <option value="density">标定单位 · 光学密度 D</option>
+        <option value="reflect_pct">反射率 %</option>
+        <option value="raw_dn">原始码值 DN</option>
+      </select>
+    </label>
+    <span class="cal-badge" id="cal-badge">cal-batch-A</span>
+    <button id="cal-b-btn">切换到校准批次 B</button>
+    <button id="cal-reset-btn">恢复批次 A</button>
+  </div>
+  <p class="hint">排序只由换算回标定单位的密度决定；切换显示单位不会改变可见排序。</p>
+</header>
+
+<nav class="tabs">
+  <button class="tab active" data-tab="compare">双观测对照</button>
+  <button class="tab" data-tab="steps">相邻色阶级差</button>
+  <button class="tab" data-tab="blind">盲片判定</button>
+  <button class="tab" data-tab="lists">取样清单版本</button>
+  <button class="tab" data-tab="pipeline">性能基准</button>
+</nav>
+
+<section id="tab-compare" class="tab-panel active">
+  <table>
+    <thead><tr>
+      <th>名次</th><th>灰片</th>
+      <th>观测一（原始单位 → 显示单位）</th>
+      <th>观测二（原始单位 → 显示单位）</th>
+      <th>标定密度 D</th><th>两观测差 ΔD</th>
+    </tr></thead>
+    <tbody id="compare-body"></tbody>
+  </table>
+</section>
+
+<section id="tab-steps" class="tab-panel">
+  <table>
+    <thead><tr><th>相邻档位</th><th>级差 ΔD</th><th>标定参考区间</th><th>判定</th></tr></thead>
+    <tbody id="steps-body"></tbody>
+  </table>
+  <div id="tie-note"></div>
+</section>
+
+<section id="tab-blind" class="tab-panel">
+  <p class="hint">灵敏档（range-low）在高亮处饱和；衰减档（range-high）在低亮处无读数。
+    点击任意两个灰片查看逐档判定。</p>
+  <div class="blind-grid" id="blind-grid"></div>
+  <div id="blind-detail"></div>
+</section>
+
+<section id="tab-lists" class="tab-panel">
+  <div id="lists-summary"></div>
+  <div id="lists-diff"></div>
+</section>
+
+<section id="tab-pipeline" class="tab-panel">
+  <button id="run-pipeline-btn">运行 50 组 × 1200 万像素基准（4 进程）</button>
+  <pre id="pipeline-output">尚未运行</pre>
+</section>
+
+<script src="/app.js"></script>
+</body>
+</html>
