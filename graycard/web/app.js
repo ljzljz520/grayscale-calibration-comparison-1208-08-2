@@ -188,3 +188,215 @@ document.querySelectorAll(".tab").forEach((tab) => {
 
 loadOverview();
 loadBlind();
+
+// ---------------------------------------------------------------------------
+// 放映机灰阶盲签模块
+// ---------------------------------------------------------------------------
+
+const bsPill = (ok, okText, badText) =>
+  `<span class="pill ${ok ? "ok" : "bad"}">${ok ? okText : badText}</span>`;
+
+async function postJSONBody(url, body) {
+  const res = await fetch(url, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body || {}),
+  });
+  if (!res.ok) throw new Error(`${url} -> ${res.status}`);
+  return res.json();
+}
+
+async function loadBlindSignState() {
+  const data = await getJSON("/api/blind-sign/state");
+  document.getElementById("bs-archive-summary").innerHTML =
+    `公证盲签 <strong>${data.ticket_count}</strong> 张；机台 ${data.machines.join(" / ")}；` +
+    `片头 ${data.headers.length} 个；席位 ${data.seats.length}；` +
+    `封印校验 ${bsPill(data.seals_valid, "全部有效", "存在篡改")}；` +
+    `零差阈值 ${data.zero_diff_limit_levels} 级 / ${data.zero_diff_sessions} 场；` +
+    `取样预算 ${data.sample_budget_ms} ms；${data.core_count} 核撑 ${data.halls.length} 厅。`;
+  const tbody = document.querySelector("#bs-archive-table tbody");
+  tbody.innerHTML = data.archive.tickets.map((t) => `
+    <tr>
+      <td class="obs-cell">${t.ticket_id}</td>
+      <td><strong>${t.machine_id}</strong></td>
+      <td>${t.header_id} <small>${t.header_name}</small></td>
+      <td class="obs-cell"><strong>L${String(t.signed_level).padStart(2, "0")}</strong>（第 ${t.signed_level + 1} 级）</td>
+      <td>${t.reviewer_id}</td>
+      <td>${t.seat_id}</td>
+      <td class="obs-cell"><small>${t.seal_short}…</small></td>
+    </tr>`).join("");
+  const headerSelect = document.getElementById("bs-header-select");
+  headerSelect.innerHTML = data.headers
+    .map((h) => `<option value="${h}">${h}</option>`).join("");
+}
+
+function renderAudit(data) {
+  const rows = data.entries.map((e) => `
+    <tr class="${e.status === "pass" ? "" : "bs-fail"}">
+      <td class="obs-cell">${e.ticket_id}</td>
+      <td>${e.machine_id}</td><td>${e.header_id}</td>
+      <td class="obs-cell">L${String(e.signed_level).padStart(2, "0")}</td>
+      <td class="obs-cell">L${String(e.rating_level).padStart(2, "0")}</td>
+      <td>${e.seat_id}</td>
+      <td class="obs-cell"><small>${e.header_code}/${e.machine_code}</small></td>
+      <td>${bsPill(e.status === "pass", "通过", "不通过")}</td>
+    </tr>`).join("");
+  document.getElementById("bs-audit-result").innerHTML = `
+    <p>种子 <strong>${data.seed}</strong>：通过 <strong>${data.passed}/${data.total}</strong>，
+      真实机台清单与 24 张公证盲签 ${bsPill(data.exact_match, "分毫不差", "不一致")}</p>
+    <div class="bs-table-wrap"><table>
+      <thead><tr><th>盲签</th><th>真实机台</th><th>片头</th><th>签认末级</th>
+        <th>盲评末级</th><th>重排席位</th><th>盲码</th><th>核验</th></tr></thead>
+      <tbody>${rows}</tbody></table></div>`;
+}
+
+document.getElementById("bs-audit-btn").addEventListener("click", async () => {
+  const seed = Number(document.getElementById("bs-audit-seed").value || 0);
+  document.getElementById("bs-audit-result").textContent = "搅乱重排与解封核验中…";
+  try {
+    renderAudit(await getJSON(`/api/blind-sign/audit?seed=${encodeURIComponent(seed)}`));
+  } catch (err) {
+    document.getElementById("bs-audit-result").textContent = `核验失败：${err.message}`;
+  }
+});
+
+document.getElementById("bs-stress-btn").addEventListener("click", async () => {
+  const out = document.getElementById("bs-audit-result");
+  out.textContent = "100 个搅乱种子压力核验中…";
+  const data = await getJSON("/api/blind-sign/stress?seeds=100");
+  out.innerHTML = `
+    <p>${data.runs} 个搅乱种子（顺序/片头编号/席位全打乱）：
+      分毫不差 <strong>${data.exact_matches}/${data.runs}</strong>
+      ${bsPill(data.all_exact, "全部一致", `失败种子 ${data.bad_seeds.join(",")}`)}</p>
+    <pre class="bs-pre">${data.canonical_pass_keys.map((k) => k.join("  ")).join("\n")}</pre>`;
+});
+
+document.getElementById("bs-control-btn").addEventListener("click", async () => {
+  const out = document.getElementById("bs-control-result");
+  out.textContent = "200 场交叉盲评运行中…";
+  const d = await getJSON("/api/blind-sign/control?sessions=200");
+  out.innerHTML = `
+    <div class="bs-metrics">
+      <span class="bs-metric">场次 <strong>${d.sessions}</strong></span>
+      <span class="bs-metric">均值差 <strong class="obs-cell">${d.mean_diff.toFixed(4)}</strong> 级</span>
+      <span class="bs-metric">平均绝对差 <strong class="obs-cell">${d.mean_abs_diff.toFixed(4)}</strong> 级</span>
+      <span class="bs-metric">最大绝对差 <strong>${d.max_abs_diff}</strong> 级</span>
+      <span class="bs-metric">阈值 ≤ ${d.limit_levels}</span>
+      ${bsPill(d.passed && d.mean_abs_diff < d.limit_levels, "零差对照达标（< 四分之一级）", "超标")}
+    </div>`;
+});
+
+document.getElementById("bs-bias-btn").addEventListener("click", async () => {
+  const out = document.getElementById("bs-bias-result");
+  out.textContent = "偏暗探针重排运行中…";
+  const d = await getJSON("/api/blind-sign/bias");
+  const dirs = d.direction_counts;
+  out.innerHTML = `
+    <div class="bs-metrics">
+      <span class="bs-metric">重复 <strong>${d.runs}</strong> 次</span>
+      <span class="bs-metric">估测偏移 <strong class="obs-cell">${d.mean_estimated_shift.toFixed(3)}</strong> 级</span>
+      <span class="bs-metric">区间 [${d.min_estimated_shift.toFixed(3)}, ${d.max_estimated_shift.toFixed(3)}]</span>
+      <span class="bs-metric">方向计数 偏暗 ${dirs.darker} / 偏亮 ${dirs.brighter} / 无 ${dirs.none}</span>
+      ${bsPill(d.stable_dark && d.passed, "稳稳抓出偏暗一级方向", "未能稳定抓出")}
+    </div>`;
+});
+
+document.getElementById("bs-seat-btn").addEventListener("click", async () => {
+  const out = document.getElementById("bs-seat-result");
+  out.textContent = "四席位平衡面板分析中…";
+  try {
+    const d = await getJSON("/api/blind-sign/seat-bias");
+    const rows = d.stats.map((s) => `
+      <tr><td class="obs-cell">${s.seat_id}</td><td>${s.samples}</td>
+        <td class="obs-cell">${s.mean_delta_levels >= 0 ? "+" : ""}${s.mean_delta_levels.toFixed(2)} 级</td>
+        <td>${bsPill(s.flagged, "越限（|均值| ≥ 0.5 级）", "正常")}</td></tr>`).join("");
+    const flagged = d.flagged_seats.length
+      ? d.flagged_seats.map((s) => `<span class="pill bad">${s}</span>`).join(" ")
+      : "无";
+    out.innerHTML = `
+      <div class="bs-metrics">
+        <span class="bs-metric">最大席位偏移 <strong class="obs-cell">${d.max_abs_bias_levels.toFixed(2)} 级</strong></span>
+        <span class="bs-metric">越限席位 ${flagged}</span>
+        ${bsPill(d.corrected_exact, "按席位修正后 96 条评级全部还原签认末级",
+          `修正后仍有 ${d.corrected_mismatches} 条失配`)}
+      </div>
+      <div class="bs-table-wrap"><table>
+        <thead><tr><th>评审席位</th><th>观测数</th><th>平均评级 − 签认级</th><th>判定</th></tr></thead>
+        <tbody>${rows}</tbody></table></div>`;
+  } catch (err) {
+    out.textContent = `席位偏差分析失败：${err.message}`;
+  }
+});
+
+document.getElementById("bs-reconcile-btn").addEventListener("click", async () => {
+  const out = document.getElementById("bs-reconcile-result");
+  out.textContent = "冻结批次比对与对账中…";
+  const d = await getJSON("/api/blind-sign/reconcile");
+  const checks = Object.entries(d.checks).map(([k, v]) =>
+    `<li>${bsPill(v, "✓ " + k, "✗ " + k)}</li>`).join("");
+  const misRows = d.reconciliation.misjudged_tiers.map((m) => `
+    <tr><td class="obs-cell">${m.tier}</td><td>${m.side_id}</td>
+      <td><strong>${m.ticket_id}</strong></td><td>${m.machine_id} / ${m.segment_id}</td>
+      <td>${m.source}</td><td class="obs-cell">${m.error_levels >= 0 ? "+" : ""}${m.error_levels} 级</td>
+      <td>${bsPill(m.direction === "darker", "偏暗", "偏亮")}</td></tr>`).join("");
+  const susp = d.reconciliation.suspended_tiers.map((t) =>
+    `<span class="pill tie">${t} 挂起 → ${(d.reconciliation.suspended_attribution[t] || []).join(",")}</span>`).join(" ");
+  const drift = d.batch_drift.diffs.map((x) =>
+    `<li class="obs-cell">${x.tier}: ${x.kind}（封存秩 ${x.ref_rank} → 现批秩 ${x.sample_rank}）</li>`).join("");
+  out.innerHTML = `
+    <ul class="bs-checks">${checks}</ul>
+    <p>挂起档位：${susp || "无"}</p>
+    <p>同机台暗阶调整引起的排序变化：</p><ul class="bs-checks">${drift}</ul>
+    <p>误判档与签票归属（独立灰片 ${d.reconciliation.film_id || "—"} 为真值）：</p>
+    <div class="bs-table-wrap"><table>
+      <thead><tr><th>误判档</th><th>资格窗</th><th>签票归属</th><th>机台/段</th>
+        <th>换算来源</th><th>误差</th><th>方向</th></tr></thead>
+      <tbody>${misRows || '<tr><td colspan="7">无误判档</td></tr>'}</tbody></table></div>`;
+});
+
+document.getElementById("bs-sample-btn").addEventListener("click", async () => {
+  const hallId = document.getElementById("bs-hall-select").value;
+  const machineId = document.getElementById("bs-machine-select").value;
+  const headerId = document.getElementById("bs-header-select").value;
+  const result = document.getElementById("bs-sample-result");
+  const view = document.getElementById("bs-sample-view");
+  result.textContent = `${hallId} 取样中：${machineId} / ${headerId} …`;
+  view.innerHTML = "";
+  const started = performance.now();
+  try {
+    const d = await postJSONBody("/api/blind-sign/sample", {
+      hall_id: hallId, machine_id: machineId, header_id: headerId,
+      request_id: `ui-${Date.now()}`,
+    });
+    const wallMs = performance.now() - started;
+    result.innerHTML = `参照灰片 <strong>${d.ref_id}</strong>（${d.machine_id} / ${d.header_id}）` +
+      `＝签认末级 <strong>${d.signed_tier}</strong>；服务端耗时 ` +
+      `<strong class="obs-cell">${d.latency_ms.toFixed(3)} ms</strong>，端到端墙钟 ` +
+      `<strong class="obs-cell">${wallMs.toFixed(1)} ms</strong> / 预算 180 ms；` +
+      `正确性 ${bsPill(d.correct, "正确", "错误")} ` +
+      bsPill(d.latency_ms < 180, "180ms 内送达", "超时");
+    view.innerHTML = d.svg;
+  } catch (err) {
+    result.textContent = `取样失败：${err.message}`;
+  }
+});
+
+document.getElementById("bs-hall-stress-btn").addEventListener("click", async () => {
+  const out = document.getElementById("bs-hall-stress-result");
+  out.textContent = "4 厅并发压测中（屏障对齐同时按下）…";
+  const d = await getJSON("/api/blind-sign/hall-stress?rounds=1&per_hall=4");
+  out.innerHTML = `
+    <div class="bs-metrics">
+      <span class="bs-metric">${d.core_count} 核支撑 ${d.hall_count} 厅</span>
+      <span class="bs-metric">请求 ${d.total}</span>
+      <span class="bs-metric">最大 <strong class="obs-cell">${d.max_latency_ms.toFixed(3)} ms</strong></span>
+      <span class="bs-metric">P95 <strong class="obs-cell">${d.p95_latency_ms.toFixed(3)} ms</strong></span>
+      <span class="bs-metric">均值 ${d.mean_latency_ms.toFixed(3)} ms</span>
+      <span class="bs-metric">墙钟 ${d.wall_ms.toFixed(1)} ms</span>
+      ${bsPill(d.passed, "全部正确且均在 180ms 内", "SLA 未达标")}
+    </div>
+    <div class="bs-metrics">${Object.entries(d.per_hall_max).map(
+      ([h, ms]) => `<span class="bs-metric">${h} 最大 ${ms.toFixed(3)} ms</span>`).join("")}</div>`;
+});
+
+loadBlindSignState();

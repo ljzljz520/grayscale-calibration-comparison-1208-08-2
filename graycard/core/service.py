@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from .fixtures import UPDATED_CAL_ID, build_blind, build_swatches, updated_calibrations
+from .blind_sign import BlindSignBench, build_blind_sign_bench
 from .models import (BlindReading, ListRevision, RankedSet, SampleList, Swatch,
                      TIE_TOLERANCE_D, build_sample_list, compare_blind_pair,
                      rank_swatches, republish_after_calibration)
@@ -26,6 +27,10 @@ class GrayCardService:
         self._lists[first.list_id] = first
         self._revisions: list[ListRevision] = []
         self.blind: dict[str, list[BlindReading]] = build_blind()
+        # Projector grayscale blind-signature module (24 notarized tickets,
+        # zero-diff control, scramble audit, reference samples, handover
+        # reconciliation and the four-hall sample dispatcher).
+        self.blind_sign: BlindSignBench = build_blind_sign_bench()
 
     # -- calibrated set ----------------------------------------------------
     @property
@@ -179,3 +184,36 @@ class GrayCardService:
             ds = [ranked.densities[s] for s in group]
             if max(ds) - min(ds) > TIE_TOLERANCE_D:
                 raise ReferenceError("tie group exceeds tolerance")
+
+    # -- projector grayscale blind-sign module -----------------------------
+    def blind_sign_state(self) -> dict:
+        return self.blind_sign.notary_state()
+
+    def blind_sign_audit(self, seed: int = 0) -> dict:
+        return self.blind_sign.audit(seed).to_dict()
+
+    def blind_sign_scramble_stress(self, seeds: int = 100) -> dict:
+        return self.blind_sign.run_scramble_stress(range(seeds)).to_dict()
+
+    def blind_zero_diff(self, sessions: int = 200, seed: int | None = None) -> dict:
+        kwargs = {"sessions": sessions}
+        if seed is not None:
+            kwargs["seed"] = seed
+        return self.blind_sign.zero_diff_control(**kwargs).to_dict()
+
+    def blind_bias_probe(self) -> dict:
+        return self.blind_sign.bias_probe().to_dict()
+
+    def blind_seat_bias(self) -> dict:
+        return self.blind_sign.seat_bias_study().to_dict()
+
+    def blind_reconciliation(self) -> dict:
+        return self.blind_sign.handover_report()
+
+    def blind_sample(self, hall_id: str, machine_id: str, header_id: str,
+                     request_id: str | None = None) -> dict:
+        return self.blind_sign.sample(hall_id, machine_id, header_id,
+                                      request_id).to_dict()
+
+    def blind_hall_stress(self, rounds: int = 1, presses_per_hall: int = 4) -> dict:
+        return self.blind_sign.four_hall_stress(rounds, presses_per_hall).to_dict()

@@ -28,6 +28,7 @@
   <button class="tab active" data-tab="compare">双观测对照</button>
   <button class="tab" data-tab="steps">相邻色阶级差</button>
   <button class="tab" data-tab="blind">盲片判定</button>
+  <button class="tab" data-tab="blind-sign">放映机盲签</button>
   <button class="tab" data-tab="lists">取样清单版本</button>
   <button class="tab" data-tab="pipeline">性能基准</button>
 </nav>
@@ -57,6 +58,83 @@
     点击任意两个灰片查看逐档判定。</p>
   <div class="blind-grid" id="blind-grid"></div>
   <div id="blind-detail"></div>
+</section>
+
+<section id="tab-blind-sign" class="tab-panel">
+  <p class="hint">两台放映机试放同名片头，校片员挑出各自能看清的最后一级色阶并签发 24 张公证盲签
+    （2 机台 × 12 片头）。本模块做零差对照、偏暗探针、搅乱重排核验、参照样回放、
+    交班前暗阶调整的批次冻结/挂起/对账，以及 4 厅并发取样 180ms 达标校验。</p>
+
+  <div class="bs-cards">
+    <div class="bs-card">
+      <h3>24 张公证盲签</h3>
+      <div id="bs-archive-summary" class="bs-metric">加载中…</div>
+      <div class="bs-table-wrap"><table id="bs-archive-table">
+        <thead><tr><th>盲签编号</th><th>真实机台</th><th>片头</th><th>签认末级</th>
+          <th>校片员</th><th>签署席位</th><th>封印</th></tr></thead>
+        <tbody></tbody>
+      </table></div>
+    </div>
+
+    <div class="bs-card">
+      <h3>盲签校验（搅乱顺序 / 片头编号 / 席位）</h3>
+      <div class="bs-row">
+        <label>核验种子 <input id="bs-audit-seed" type="number" value="7" min="0"></label>
+        <button id="bs-audit-btn">单次搅乱核验</button>
+        <button id="bs-stress-btn">100 种子压力核验</button>
+      </div>
+      <div id="bs-audit-result" class="bs-result">尚未核验</div>
+    </div>
+
+    <div class="bs-card">
+      <h3>零差对照 · 同一路投影复制两路 · 交叉盲评 200 场</h3>
+      <button id="bs-control-btn">运行零差对照</button>
+      <div id="bs-control-result" class="bs-result">尚未运行</div>
+    </div>
+
+    <div class="bs-card">
+      <h3>独立放映样 · 真偏暗一级探针</h3>
+      <button id="bs-bias-btn">运行偏暗探针（24 次重排）</button>
+      <div id="bs-bias-result" class="bs-result">尚未运行</div>
+    </div>
+
+    <div class="bs-card">
+      <h3>评审换座位灰阶偏向排查（24 签 × 4 席平衡面板）</h3>
+      <button id="bs-seat-btn">运行席位偏差分析</button>
+      <div id="bs-seat-result" class="bs-result">尚未运行</div>
+    </div>
+
+    <div class="bs-card">
+      <h3>交班暗阶调整 · 旧票冻结 · 缺重叠挂起 · 独立灰片对账</h3>
+      <button id="bs-reconcile-btn">生成交接对账报告</button>
+      <div id="bs-reconcile-result" class="bs-result">尚未生成</div>
+    </div>
+
+    <div class="bs-card bs-sampler">
+      <h3>参照灰片取样台（4 厅并发 · 预算 180 ms）</h3>
+      <div class="bs-row">
+        <label>厅号
+          <select id="bs-hall-select">
+            <option>HALL-1</option><option>HALL-2</option>
+            <option>HALL-3</option><option>HALL-4</option>
+          </select>
+        </label>
+        <label>机台
+          <select id="bs-machine-select">
+            <option>PJ-01</option><option>PJ-02</option>
+          </select>
+        </label>
+        <label>片头
+          <select id="bs-header-select"></select>
+        </label>
+        <button id="bs-sample-btn">按下取样按钮</button>
+        <button id="bs-hall-stress-btn">4 厅并发压测</button>
+      </div>
+      <div id="bs-sample-result" class="bs-result">选择机台与片头后按下取样按钮，对应正确参照灰片将端到眼前。</div>
+      <div id="bs-sample-view" class="bs-film-view"></div>
+      <div id="bs-hall-stress-result" class="bs-result"></div>
+    </div>
+  </div>
 </section>
 
 <section id="tab-lists" class="tab-panel">

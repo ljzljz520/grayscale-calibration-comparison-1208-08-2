@@ -115,6 +115,28 @@ class Handler(BaseHTTPRequestHandler):
             return self._send({"results": results, "elapsed_seconds": elapsed,
                                "budget_seconds": BUDGET_SECONDS,
                                "pass": elapsed <= BUDGET_SECONDS})
+        if path == "/api/blind-sign/state":
+            return self._send(svc.blind_sign_state())
+        if path == "/api/blind-sign/audit":
+            seed = self._query_int("seed", 0)
+            return self._send(svc.blind_sign_audit(seed))
+        if path == "/api/blind-sign/stress":
+            seeds = self._query_int("seeds", 100)
+            return self._send(svc.blind_sign_scramble_stress(seeds))
+        if path == "/api/blind-sign/control":
+            sessions = self._query_int("sessions", 200)
+            seed = self._query_int("seed", 0)
+            return self._send(svc.blind_zero_diff(sessions, seed if seed else None))
+        if path == "/api/blind-sign/bias":
+            return self._send(svc.blind_bias_probe())
+        if path == "/api/blind-sign/seat-bias":
+            return self._send(svc.blind_seat_bias())
+        if path == "/api/blind-sign/reconcile":
+            return self._send(svc.blind_reconciliation())
+        if path == "/api/blind-sign/hall-stress":
+            rounds = self._query_int("rounds", 1)
+            per_hall = self._query_int("per_hall", 4)
+            return self._send(svc.blind_hall_stress(rounds, per_hall))
         self._send({"error": "not found"}, 404)
 
     def do_POST(self):
@@ -131,13 +153,44 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/calibration/reset":
             svc.reset_calibration()
             return self._send({"calibration_id": svc.calibration_id()})
+        if path == "/api/blind-sign/sample":
+            payload = self._read_json_body()
+            try:
+                delivery = svc.blind_sample(
+                    hall_id=payload["hall_id"],
+                    machine_id=payload["machine_id"],
+                    header_id=payload["header_id"],
+                    request_id=payload.get("request_id"))
+            except KeyError as exc:
+                return self._send({"error": f"unknown reference key: {exc}"}, 404)
+            return self._send(delivery)
+        if path == "/api/blind-sign/audit":
+            payload = self._read_json_body()
+            return self._send(svc.blind_sign_audit(int(payload.get("seed", 0))))
         self._send({"error": "not found"}, 404)
+
+    def _read_json_body(self) -> dict:
+        length = int(self.headers.get("Content-Length") or 0)
+        raw = self.rfile.read(length) if length > 0 else b"{}"
+        try:
+            data = json.loads(raw.decode("utf-8") or "{}")
+        except (json.JSONDecodeError, UnicodeDecodeError):
+            return {}
+        return data if isinstance(data, dict) else {}
 
     def _query_unit(self) -> str:
         from urllib.parse import parse_qs, urlparse
         q = parse_qs(urlparse(self.path).query)
         unit = q.get("unit", ["density"])[0]
         return unit if unit in ALL_UNITS else "density"
+
+    def _query_int(self, name: str, default: int) -> int:
+        from urllib.parse import parse_qs, urlparse
+        q = parse_qs(urlparse(self.path).query)
+        try:
+            return int(q.get(name, [str(default)])[0])
+        except (TypeError, ValueError):
+            return default
 
 
 def serve(host: str = "127.0.0.1", port: int = 8000) -> None:

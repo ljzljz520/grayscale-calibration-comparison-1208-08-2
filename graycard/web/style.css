@@ -76,3 +76,32 @@ pre { background: #1f2430; color: #d7e3ff; padding: 16px; border-radius: 8px;
 .list-card { background: var(--card); border: 1px solid var(--line); border-radius: 8px;
   padding: 14px 18px; margin-bottom: 14px; }
 .list-card h3 { margin: 0 0 8px; font-size: 15px; }
+
+/* 放映机灰阶盲签模块 */
+.bs-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(420px, 1fr));
+  gap: 16px; align-items: start; }
+.bs-card { background: var(--card); border: 1px solid var(--line); border-radius: 10px;
+  padding: 16px 18px; }
+.bs-card h3 { margin: 0 0 10px; font-size: 15px; }
+.bs-card button { background: var(--accent); color: #fff; border: none; border-radius: 6px;
+  padding: 7px 14px; font-size: 13px; cursor: pointer; }
+.bs-row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 10px; }
+.bs-row label { font-size: 13px; color: var(--muted); display: flex; align-items: center; gap: 6px; }
+.bs-row input, .bs-row select { font-size: 13px; padding: 5px 8px; border: 1px solid var(--line);
+  border-radius: 6px; background: #fff; }
+.bs-result { font-size: 13px; margin-top: 10px; }
+.bs-table-wrap { max-height: 360px; overflow: auto; margin-top: 8px; border-radius: 8px; }
+.bs-table-wrap table { font-size: 12px; }
+#bs-archive-table { min-width: 640px; }
+.bs-metrics { display: flex; gap: 14px; flex-wrap: wrap; align-items: center; margin: 6px 0; }
+.bs-metric { background: #f0f2f6; border: 1px solid var(--line); border-radius: 999px;
+  padding: 4px 12px; font-size: 12.5px; white-space: nowrap; }
+.bs-checks { margin: 6px 0; padding-left: 0; list-style: none; display: flex;
+  flex-direction: column; gap: 4px; }
+.bs-checks li { font-size: 12.5px; }
+.bs-pre { max-height: 260px; font-size: 11px; }
+.bs-fail td { background: #fbe4e5; }
+.bs-film-view { margin-top: 12px; overflow-x: auto; background: #fff;
+  border: 1px dashed var(--line); border-radius: 8px; padding: 10px; }
+.bs-film-view svg { display: block; min-width: 480px; }
+.bs-sampler { grid-column: 1 / -1; }
